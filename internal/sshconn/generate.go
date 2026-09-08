@@ -64,8 +64,10 @@ func GenerateSSHConfig(servers []inventory.Server, w io.Writer) {
 	fmt.Fprintln(w, "  IgnoreUnknown UseKeychain")
 	fmt.Fprintln(w, "  AddKeysToAgent yes")
 	fmt.Fprintln(w, "  UseKeychain yes")
+	// Keys record to the default ~/.ssh/known_hosts. A /dev/null known-hosts file
+	// breaks every client that forces StrictHostKeyChecking=yes (herdr's
+	// remote-client-bridge probe) — nothing can ever match.
 	fmt.Fprintln(w, "  StrictHostKeyChecking no")
-	fmt.Fprintln(w, "  UserKnownHostsFile /dev/null")
 	fmt.Fprintln(w, "  IdentitiesOnly yes")
 	fmt.Fprintln(w, "  LogLevel ERROR")
 	fmt.Fprintln(w, "  ServerAliveInterval 60")
