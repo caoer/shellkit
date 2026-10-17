@@ -84,19 +84,25 @@ On timeout, the last 20 commands are shown so you see exactly where it stalled.
 find / -name "*.log" -size +100M 2>/dev/null
 
 
---- Tmux session driving ---
+--- Remote session driving (herdr, else tmux) ---
 
-Drive interactive programs on remote hosts via tmux verb scripts.
+Drive interactive programs and long jobs on remote hosts via verb scripts.
 Config: {"tmux": "host:session"} or {"tmux": ["h:s1", "h:s2"]} for fan-out.
 
+Backend, chosen on the remote: a session already open stays where it is;
+a new one opens in herdr when the account's herdr server answers
+(herdr workspace "shellkit:<session>", its root pane), in tmux otherwise.
+The step reports it in $OUTPUT: backend=herdr|tmux, herdr_workspace,
+herdr_pane, or tmux_session.
+
 Verbs:
-  spawn CMD [ARGS...]              Create/attach tmux session, run command
+  spawn CMD [ARGS...]              Create/attach the session, run command
   expect PATTERN [timeout=Ns]      Wait for pane content to match regex (hard fail)
   expect? PATTERN [timeout=Ns]     Soft expect: match.N=true/false in $OUTPUT
   send "TEXT"                       Send text to pane (\r \n \t \uHHHH \xHH escapes)
-  key NAME[,NAME...]               Send tmux key(s): Enter, C-c, Tab, Escape, etc.
+  key NAME[,NAME...]               Send key(s), tmux names: Enter, C-c, Tab, Escape, etc.
   snap [lines=N]                   Capture pane content (default 200 lines)
-  kill                             Kill tmux session (idempotent)
+  kill                             Close the session (idempotent)
   sleep N                          Sleep N seconds
 
 ### drive-session
@@ -118,8 +124,8 @@ Output keys (N = 0-based verb position):
 Fan-out: downstream steps reference {{step.host:session.outputs.snap.0}}.
   {{step.output}} resolves to merged file with all hosts.
 
-Session continuity: tmux sessions persist across steps. Re-target same
-  host:session without re-spawning.
+Session continuity: a session and its job live until kill — across steps
+  and ssh disconnects. Re-target same host:session without re-spawning.
 
 Session names: must NOT contain '=' (breaks $OUTPUT). May contain ':'.
 
@@ -128,6 +134,6 @@ Constraints:
   - Patterns matched per-line via grep -E (no multi-line patterns)
   - Fan-out capped at 32 concurrent goroutines
 
-Session state introspection: tmux has no has-session verb — use a plain
-ssh: step with 'tmux has-session -t "=<name>"' to check if a session exists.
+Session state introspection: there is no has-session verb — use a plain
+ssh: step: herdr pane get <herdr_pane>, or tmux has-session -t "=<name>".
 `

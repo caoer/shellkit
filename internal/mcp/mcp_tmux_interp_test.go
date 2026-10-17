@@ -73,17 +73,10 @@ func TestGenerateInterpNoBash5(t *testing.T) {
 	}
 }
 
-func TestGenerateInterpExitTrap(t *testing.T) {
-	script := GenerateInterp("test", "n", "SHELLKIT_VERBS_test")
-	if !strings.Contains(script, "trap 'do_kill' EXIT") {
-		t.Fatal("missing EXIT trap for do_kill")
-	}
-}
-
 func TestGenerateInterpExactMatch(t *testing.T) {
 	script := GenerateInterp("test", "n", "SHELLKIT_VERBS_test")
-	bare := strings.Count(script, `-t "$SESS"`)
-	exact := strings.Count(script, `-t "=$SESS"`)
+	bare := strings.Count(script, `-t "$SESS`)
+	exact := strings.Count(script, `-t "=$SESS`)
 	if bare != 0 {
 		t.Fatalf("found %d bare -t \"$SESS\" without = prefix", bare)
 	}
@@ -110,13 +103,13 @@ func TestBuildTmuxBodyContract(t *testing.T) {
 
 func TestDoKeyQuoting(t *testing.T) {
 	script := GenerateInterp("test", "n", "SHELLKIT_VERBS_test")
-	if strings.Contains(script, `send-keys -t "=$SESS" $1`) {
+	if strings.Contains(script, `send-keys -t "=$SESS:" $1`) {
 		t.Fatal("do_key still uses bare $1 — must use quoted \"$@\" loop")
 	}
 	if !strings.Contains(script, `"$@"`) {
 		t.Fatal("do_key missing quoted \"$@\"")
 	}
-	if !strings.Contains(script, `send-keys -t "=$SESS" -- "$k"`) {
+	if !strings.Contains(script, `send-keys -t "=$SESS:" -- "$k"`) {
 		t.Fatal("do_key missing -- guard and quoted $k")
 	}
 }
@@ -126,8 +119,8 @@ func TestExpectScrollbackBound(t *testing.T) {
 	if strings.Contains(script, "-S - |") || strings.Contains(script, "-S - 2>") {
 		t.Fatal("do_expect still uses unbounded -S - scrollback capture")
 	}
-	if !strings.Contains(script, "-S -200") {
-		t.Fatal("do_expect must use -S -200 for bounded scrollback")
+	if !strings.Contains(script, "capture 200") {
+		t.Fatal("do_expect must capture a bounded 200 lines")
 	}
 }
 
