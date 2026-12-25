@@ -103,9 +103,10 @@ Filter to a subset with `--managed <value>`, and choose which address to
 connect on with `--addr auto|wan|lan|wireguard|tailscale|easytier`.
 
 On macOS with [OrbStack](https://orbstack.dev/) running, local OrbStack VMs are
-auto-discovered and appear alongside your inventory hosts. `generate-configs`
-also clears stale SSH `ControlMaster` sockets under `~/.ssh/sockets/` so the
-regenerated config starts with fresh connections.
+auto-discovered and appear alongside your inventory hosts. When
+`generate-configs` rewrites a file, it also removes the SSH `ControlMaster`
+sockets under `~/.ssh/sockets/` of the hosts whose block it changed or dropped;
+every other connection stays.
 
 ## MCP server
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"os"
@@ -341,18 +342,29 @@ func main() {
 		}
 		tui.CLICheck(servers, jsonOutput, extraKeyPaths, disableDefaultKey, disablePassword)
 	case "generate-configs":
-		nukeControlSockets()
-		if dest := os.Getenv("SHELLKIT_GENERATED_CONFIG_PATH"); dest != "" {
-			f, err := os.Create(dest)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "generate-configs: %v\n", err)
-				os.Exit(1)
+		var cfg bytes.Buffer
+		sshconn.GenerateSSHConfig(servers, &cfg)
+		dest := os.Getenv("SHELLKIT_GENERATED_CONFIG_PATH")
+		if dest == "" {
+			os.Stdout.Write(cfg.Bytes())
+			return
+		}
+		old, err := os.ReadFile(dest)
+		if err != nil && !os.IsNotExist(err) {
+			fmt.Fprintf(os.Stderr, "generate-configs: %v\n", err)
+			os.Exit(1)
+		}
+		if err := os.WriteFile(dest, cfg.Bytes(), 0o666); err != nil {
+			fmt.Fprintf(os.Stderr, "generate-configs: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "wrote %s\n", dest)
+		if home, err := os.UserHomeDir(); err == nil {
+			sockDir := filepath.Join(home, ".ssh", "sockets")
+			_ = os.MkdirAll(sockDir, 0o700)
+			if n := removeControlSockets(sockDir, sshconn.ChangedHosts(old, cfg.Bytes())); n > 0 {
+				fmt.Fprintf(os.Stderr, "removed %d control socket(s) of changed hosts in %s\n", n, sockDir)
 			}
-			sshconn.GenerateSSHConfig(servers, f)
-			f.Close()
-			fmt.Fprintf(os.Stderr, "wrote %s\n", dest)
-		} else {
-			sshconn.GenerateSSHConfig(servers, os.Stdout)
 		}
 	case "ssh":
 		name := ""
@@ -481,32 +493,30 @@ func mcpSubcmd(servers []inventory.Server, inventoryPath string, args []string) 
 	}
 }
 
-// nukeControlSockets removes all SSH ControlMaster sockets so regenerated
-// config starts with fresh connections. Errors are non-fatal (best-effort).
-func nukeControlSockets() {
-	home, err := os.UserHomeDir()
+// removeControlSockets removes the ControlMaster sockets of the given aliases
+// (<user>@<alias>-<port>, the ControlPath the generated config sets), so the
+// next connection to a changed host does not ride on one made under the old
+// block. Every other socket in dir is somebody's live connection and stays.
+func removeControlSockets(dir string, aliases []string) int {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return
-	}
-	sockDir := filepath.Join(home, ".ssh", "sockets")
-	entries, err := os.ReadDir(sockDir)
-	if err != nil {
-		// Dir doesn't exist yet — ensure it does for new sockets.
-		os.MkdirAll(sockDir, 0700)
-		return
+		return 0
 	}
 	removed := 0
 	for _, e := range entries {
-		if e.IsDir() {
+		_, rest, ok := strings.Cut(e.Name(), "@")
+		if !ok || e.Type()&os.ModeSocket == 0 {
 			continue
 		}
-		if err := os.Remove(filepath.Join(sockDir, e.Name())); err == nil {
+		i := strings.LastIndex(rest, "-")
+		if i < 0 || !slices.Contains(aliases, rest[:i]) {
+			continue
+		}
+		if os.Remove(filepath.Join(dir, e.Name())) == nil {
 			removed++
 		}
 	}
-	if removed > 0 {
-		fmt.Fprintf(os.Stderr, "nuked %d control socket(s) in %s\n", removed, sockDir)
-	}
+	return removed
 }
 
 // sshMisuse reports why this `shellkit ssh` invocation looks like an agent

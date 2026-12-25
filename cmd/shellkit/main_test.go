@@ -1,6 +1,9 @@
 package main
 
 import (
+	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -72,5 +75,28 @@ func TestSSHMisuseTextNamesTheDaemonOnlyWhenDown(t *testing.T) {
 	}
 	if down := sshMisuseText("x", "web-1", nil, false); !strings.Contains(down, start) {
 		t.Errorf("a daemon that is down is not named:\n%s", down)
+	}
+}
+
+func TestRemoveControlSocketsLeavesOtherConnections(t *testing.T) {
+	dir, err := os.MkdirTemp("", "sk") // t.TempDir is too long for a socket path on macOS
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	for _, name := range []string{"root@web-1-22", "root@web-1-b-22", "root@db-22", "held-web-1"} {
+		l, err := net.Listen("unix", filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer l.Close()
+	}
+	if n := removeControlSockets(dir, []string{"web-1"}); n != 1 {
+		t.Errorf("removed %d sockets, want 1", n)
+	}
+	for name, want := range map[string]bool{"root@web-1-22": false, "root@web-1-b-22": true, "root@db-22": true, "held-web-1": true} {
+		if _, err := os.Lstat(filepath.Join(dir, name)); (err == nil) != want {
+			t.Errorf("%s present = %v, want %v", name, err == nil, want)
+		}
 	}
 }

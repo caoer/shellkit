@@ -75,3 +75,14 @@ func hostBlock(config, alias string) string {
 	}
 	return strings.Join(block, "\n")
 }
+
+func TestChangedHosts(t *testing.T) {
+	before := "Host same\n  HostName 192.0.2.1\n  #_Desc old words\n\nHost moved\n  HostName 192.0.2.2\n\nHost gone\n  HostName 192.0.2.3\n"
+	after := "Host same\n  HostName 192.0.2.1\n  #_Desc new words\n\nHost moved\n  HostName 192.0.2.9\n\nHost added\n  HostName 192.0.2.4\n"
+	if got := strings.Join(ChangedHosts([]byte(before), []byte(after)), " "); got != "gone moved" {
+		t.Errorf("ChangedHosts = %q, want %q", got, "gone moved")
+	}
+	if got := ChangedHosts(nil, []byte(after)); len(got) != 0 {
+		t.Errorf("no config before: ChangedHosts = %q, want none", got)
+	}
+}

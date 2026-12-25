@@ -132,3 +132,34 @@ func GenerateSSHConfig(servers []inventory.Server, w io.Writer) {
 		fmt.Fprintln(w, "# }}}")
 	}
 }
+
+// ChangedHosts names the hosts of the generated config before whose block is
+// different or gone in after. Comments do not count.
+func ChangedHosts(before, after []byte) []string {
+	now := hostSettings(after)
+	var changed []string
+	for alias, block := range hostSettings(before) {
+		if now[alias] != block {
+			changed = append(changed, alias)
+		}
+	}
+	sort.Strings(changed)
+	return changed
+}
+
+// hostSettings maps each Host line of a generated config to its settings.
+func hostSettings(cfg []byte) map[string]string {
+	blocks := map[string]string{}
+	alias := ""
+	for _, line := range strings.Split(string(cfg), "\n") {
+		if name, ok := strings.CutPrefix(line, "Host "); ok {
+			alias = name
+			blocks[alias] = "\n"
+			continue
+		}
+		if t := strings.TrimSpace(line); alias != "" && t != "" && !strings.HasPrefix(t, "#") {
+			blocks[alias] += t + "\n"
+		}
+	}
+	return blocks
+}
