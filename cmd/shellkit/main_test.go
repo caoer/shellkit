@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNearest(t *testing.T) {
 	tests := []struct {
@@ -55,5 +58,19 @@ func TestMCPVerbNeverRequiresInventory(t *testing.T) {
 		if mcpVerb(args) {
 			t.Errorf("%q is not the mcp verb and must keep the inventory wall", cmd)
 		}
+	}
+}
+
+func TestSSHMisuseTextNamesTheDaemonOnlyWhenDown(t *testing.T) {
+	const start = "shellkit mcp start"
+	up := sshMisuseText("stdin is not a terminal", "web-1", []string{"uptime"}, true)
+	if strings.Contains(up, start) || strings.Contains(up, "not running") {
+		t.Errorf("a running daemon is spoken of as down:\n%s", up)
+	}
+	if !strings.Contains(up, `{"ssh": "web-1"}`) || !strings.Contains(up, "uptime") {
+		t.Errorf("the call to make instead is missing:\n%s", up)
+	}
+	if down := sshMisuseText("x", "web-1", nil, false); !strings.Contains(down, start) {
+		t.Errorf("a daemon that is down is not named:\n%s", down)
 	}
 }

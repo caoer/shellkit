@@ -364,7 +364,7 @@ func main() {
 			os.Exit(1)
 		}
 		if reason := sshMisuse(rest); reason != "" {
-			printSSHMisuse(reason, name, rest[1:])
+			fmt.Fprint(os.Stderr, sshMisuseText(reason, name, rest[1:], mcp.DaemonRunning()))
 			os.Exit(1)
 		}
 		sshByName(servers, name)
@@ -523,14 +523,16 @@ func sshMisuse(rest []string) string {
 	return ""
 }
 
-// printSSHMisuse tells an agent how to redo the call through the shellkit MCP
-// tool, echoing its intended command back as a ready-to-use DSL block.
-func printSSHMisuse(reason, name string, cmdArgs []string) {
+// sshMisuseText tells an agent how to redo the call through the shellkit MCP
+// tool, echoing its intended command back as a ready-to-use DSL block. It says
+// how to start the daemon only when the daemon is down: agents read a standing
+// "Daemon not running?" as a finding.
+func sshMisuseText(reason, name string, cmdArgs []string, daemonRunning bool) string {
 	body := "<your command here>"
 	if len(cmdArgs) > 0 {
 		body = strings.Join(cmdArgs, " ")
 	}
-	fmt.Fprintf(os.Stderr, `error: shellkit ssh is an interactive login command for humans (%s).
+	text := fmt.Sprintf(`error: shellkit ssh is an interactive login command for humans (%s).
 
 If you are an agent, do not shell out to shellkit — use the shellkit MCP tool:
 
@@ -543,9 +545,11 @@ If you are an agent, do not shell out to shellkit — use the shellkit MCP tool:
     {"ssh": %q}
 
     %s
-
-Daemon not running? Start it with: shellkit mcp start
 `, reason, name, body)
+	if !daemonRunning {
+		text += "\nThe MCP daemon is not running. Start it with: shellkit mcp start\n"
+	}
+	return text
 }
 
 func sshByName(servers []inventory.Server, name string) {

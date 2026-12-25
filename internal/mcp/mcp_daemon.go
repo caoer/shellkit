@@ -94,6 +94,12 @@ func isRunning(pid int) bool {
 	return proc.Signal(syscall.Signal(0)) == nil
 }
 
+// DaemonRunning reports whether the MCP daemon Status names is alive.
+func DaemonRunning() bool {
+	pid, err := readPid()
+	return err == nil && isRunning(pid)
+}
+
 func mcpHealthCheck(url, token string) (*http.Response, error) {
 	body := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"healthcheck","version":"1.0.0"}}}`)
 	req, err := http.NewRequest("POST", url, body)
